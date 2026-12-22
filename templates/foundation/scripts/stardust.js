@@ -58,6 +58,8 @@ export async function inlineIcons(root) {
     if (!text) return;
     const svg = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
     if (!svg || svg.nodeName !== 'svg') return;
+    // an inlined <style> applies to the whole document (`.st0`, `.cls-1` of one icon repainted the others): such a drawing stays an <img>
+    if (svg.querySelector('style')) return;
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('focusable', 'false');
     img.replaceWith(document.importNode(svg, true));

@@ -27,7 +27,7 @@ const extras = Object.fromEntries(widths.map((w) => { try { return [w, JSON.pars
 let missing = []; try { missing = (JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8')).notes || []).filter((n) => /^MISSING/.test(n)); } catch { /* no summary */ }
 // the inline SVGs as icon files: one per drawing, named after its control; scripts and handlers never leave the page
 const iconDir = typeof arg('--icons', null) === 'string' ? arg('--icons') : null; const icons = new Map(); const iconAt = {};
-for (const w of widths) { iconAt[w] = []; for (const s of extras[w]?.svgs || []) { if (!s.svg) continue; const src = s.svg.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '').replace(/\s(class|style|id|data-[\w-]+)="[^"]*"/g, (m, a) => (a === 'id' || a === 'style' || (a === 'class' && /<style/i.test(s.svg)) ? m : '')); if (!icons.has(src)) { const b0 = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 28) || 'icon'; let n = b0; for (let k = 2; [...icons.values()].includes(n); k += 1) n = `${b0}-${k}`; icons.set(src, n); } iconAt[w].push({ box: s.box, name: icons.get(src), colour: s.colour, sprite: /<use\b/.test(src) }); } }
+for (const w of widths) { iconAt[w] = []; for (const s of extras[w]?.svgs || []) { if (!s.svg) continue; const src = s.svg.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '').replace(/\s(class|style|id|data-[\w-]+)="[^"]*"/g, (m, a) => (a === 'id' || a === 'style' || (a === 'class' && /<style/i.test(s.svg)) ? m : '')); if (!icons.has(src)) { const b0 = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 28) || 'icon'; let n = b0; for (let k = 2; [...icons.values()].includes(n); k += 1) n = `${b0}-${k}`; icons.set(src, n); } iconAt[w].push({ box: s.box, name: icons.get(src), colour: s.colour, tf: s.tf || '', sprite: /<use\b/.test(src) }); } }
 if (iconDir && icons.size) { mkdirSync(iconDir, { recursive: true }); for (const [src, n] of icons) writeFileSync(join(iconDir, `${n}.svg`), `${/xmlns=/.test(src.slice(0, 400)) ? src : src.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')}\n`); }
 const iconOf = (it) => iconAt[base].find((i) => i.box.every((v, j) => Math.abs(v - it.box[j]) < 2));
 
@@ -49,7 +49,7 @@ const at = (b) => `${b[0]},${b[1]} ${b[2]}×${b[3]}`;
 const type = (it) => [`${it.fs}/${it.lh}`, it.fw, fam(it.ff), hex(it.c), it.tt && it.tt !== 'none' ? it.tt : '', it.ta && !['start', 'left'].includes(it.ta) ? it.ta : '', it.fst && it.fst !== 'normal' ? it.fst : '', it.ls && it.ls !== 'normal' ? `ls ${it.ls}` : ''].filter(Boolean).join(' ');
 const desc = (it) => {
   if (it.k === 'paint') return `box ${it.tag}.${String(it.cls).split(' ')[0]}${clear(it.bg) ? '' : ` bg ${hex(it.bg)}`}${it.bgi ? ` image ${file(/url\("?([^")]+)/.exec(it.bgi)?.[1]) || it.bgi.slice(0, 80)}${it.bgs && !/^auto 0% 0%( repeat)?$/.test(it.bgs) ? ` (${it.bgs})` : ''}` : ''}${it.pad && it.pad !== '0px' ? ` pad ${it.pad}` : ''}${it.br ? ` radius ${it.br}` : ''}${border(it.border) ? ` border ${border(it.border)}` : ''}${it.shadow ? ` shadow ${hex(it.shadow)}` : ''}`;
-  if (it.k === 'svg') { const i = iconOf(it); return `svg${i ? ` ${iconDir ? `${iconDir}/` : ''}${i.name}.svg colour ${hex(i.colour)}${i.sprite ? ' (a sprite reference: redraw it)' : ''}` : ''}`; }
+  if (it.k === 'svg') { const i = iconOf(it); return `svg${i ? ` ${iconDir ? `${iconDir}/` : ''}${i.name}.svg colour ${hex(i.colour)}${i.tf ? ` transform ${i.tf}` : ''}${i.sprite ? ' (a sprite reference: redraw it)' : ''}` : ''}`; }
   if (MEDIA.includes(it.k)) return `${it.k} ${file(it.src)}${it.fit && it.fit !== 'fill' ? ` ${it.fit}` : ''}${it.alt ? ` alt "${it.alt}"` : ''}${it.broken ? ' BROKEN on the live page' : ''}`;
   return `${it.k} ${type(it)}${clear(it.bg) ? '' : ` bg ${hex(it.bg)}`}${it.pad && it.pad !== '0px' ? ` pad ${it.pad}` : ''}${it.href ? ` → ${it.href}` : ''} | ${it.t}`;
 };
@@ -81,7 +81,7 @@ S.secs.forEach((s, i) => {
   const items = s.items.filter((it) => seen(it, base)).sort((a, b) => a.box[1] - b.box[1] || a.box[0] - b.box[0]);
   for (const it of items) {
     const b = rel(it, s); const k = keyOf(it);
-    const cols = others.map((W) => { const n = used[W].get(k) || 0; used[W].set(k, n + 1); const o = ix[W].get(k)?.[n]; if (!o) return `${W} —`; const ob = rel(o, tw[W]); const same = ob.every((v, j) => Math.abs(v - b[j]) < 1); const t = it.k !== 'paint' && !MEDIA.includes(it.k) && type(o) !== type(it) ? ` (${type(o)})` : ''; return `${W} ${same ? '=' : at(ob)}${t}`; });
+    const cols = others.map((W) => { const n = used[W].get(k) || 0; used[W].set(k, n + 1); const o = ix[W].get(k)?.[n]; if (!o) return `${W} —`; const ob = rel(o, tw[W]); const same = ob.every((v, j) => Math.abs(v - b[j]) < 1); const t = it.k !== 'paint' && !MEDIA.includes(it.k) && type(o) !== type(it) ? ` (${type(o)})` : it.k === 'paint' && ['bg', 'bgi', 'bgs', 'pad', 'br', 'border', 'shadow'].some((f) => (o[f] || '') !== (it[f] || '')) ? ` (${desc(o).replace(/^box \S+ ?/, '') || 'no paint'})` : ''; return `${W} ${same ? '=' : at(ob)}${t}`; });
     L.push(`- ${at(b)} | ${cols.join(' | ')} | ${desc(it)}`); rows += 1;
   }
   for (const W of others) {

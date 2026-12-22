@@ -64,11 +64,13 @@ const finish = (code, extra = '') => {
 
 // 1 tier + profile, 2 measure (the profile's flags are read by every instrument from migration/site.json)
 if (!skip.has('probe')) step('probe-load', S('probe-load'), [url, '360,1440', '--profile', join('migration', 'site.json')], { show: 4, note: (r) => (/^tier: (.*)$/m.exec(r.stdout) || [])[1] || null });
+// --target <pct>: written to the profile, where every later gate (prototype, served) reads it
+if (Number(arg('--target', 0)) > 0) { const f = join('migration', 'site.json'); let p = {}; try { p = JSON.parse(readFileSync(f, 'utf8')); } catch { /* no profile yet */ } mkdirSync('migration', { recursive: true }); writeFileSync(f, `${JSON.stringify({ ...p, target: Number(arg('--target')) }, null, 2)}\n`); console.log(`first: target ${arg('--target')} % at the three widths (migration/site.json)`); }
 if (!skip.has('measure')) {
   rmSync(join(dir, 'gate'), { recursive: true, force: true }); // a new measurement makes the last round's cached live capture and split stale (toryburch: deleted by hand)
   const mArgs = [url, '--out', measure, ...(typeof arg('--sections', null) === 'string' ? ['--sections', arg('--sections')] : []), ...(typeof arg('--main', null) === 'string' ? ['--main', arg('--main')] : []), ...['--header', '--footer'].flatMap((f) => (typeof arg(f, null) === 'string' ? [f, arg(f)] : []))];
   const r = step('measure-page', S('measure-page'), mArgs, { show: 0, ok: () => existsSync(content), note: (r2) => { try { const s = JSON.parse(readFileSync(join(measure, 'summary.json'), 'utf8')); return `${Object.keys(s.files || {}).length} widths, sections ${s.sectionsSelector || '?'}`; } catch { return null; } } });
-  const notes = String(r.stdout).split('\n').filter((l) => /^note: |CHALLENGE|MISSING at|FONT LOAD FAILED|BROKEN/.test(l)).slice(0, 8); if (notes.length) console.log(notes.map((l) => `   ${l.slice(0, 220)}`).join('\n'));
+  const notes = String(r.stdout).split('\n').filter((l) => /^note: |CHALLENGE|MISSING at|font smoothing|FONT LOAD FAILED|BROKEN/.test(l)).slice(0, 8); if (notes.length) console.log(notes.map((l) => `   ${l.slice(0, 220)}`).join('\n'));
   if (!existsSync(content)) finish(1, 'first: measure-page wrote no content dump — read its output above');
   // the page the tier finally got is a BLOCK page (a WAF / geo block / challenge): measuring it ran the whole pipeline on "Access Denied" and
   // the gate printed `REACHED` (nfm: a location block through the installed Chrome) — stop here and say which
@@ -85,7 +87,9 @@ if (!skip.has('measure')) {
   // wrong sections and cost a whole re-run (flowout: `body > *`, 36 sections, nav and hero in one band; equitable, sherwin-williams: 2–3
   // `first` runs each). Stop here, print the guess and the page's top levels; confirming it costs no re-measurement.
   const guess = /measured with the guess '([^']+)' \((\d+) sections, heights ([^)]*)\)/.exec(String(r.stdout)); const none = /matches nothing — the spec has header\/footer only/.test(String(r.stdout));
-  if ((guess || none) && typeof arg('--sections', null) !== 'string' && !process.argv.includes('--accept-guess')) {
+  // --pack: the split only groups the pack's rows and the round's table, the model writes the sections itself — a guess is named, not stopped on
+  if (guess && packOnly) console.log(`   section split guessed: '${guess[1]}' (${guess[2]} sections) — re-run with --skip probe --sections '<css>' only when the pack's groups are useless`);
+  if ((guess || none) && !(guess && packOnly) && typeof arg('--sections', null) !== 'string' && !process.argv.includes('--accept-guess')) {
     let tops = ''; try { tops = readFileSync(join(measure, 'structure-1440.txt'), 'utf8').split('\n').filter((l) => /^ {0,4}\S/.test(l) && !/^ {0,4}(script|style|link|noscript|svg)\b/.test(l.trim())).slice(0, 24).map((l) => `   ${l.slice(0, 150)}`).join('\n'); } catch { /* none */ }
     const base = `npx stardust-lite first ${url} --slug ${slug} --template ${template}${packOnly ? ' --pack' : ''}${noDa ? ' --no-da' : ''}${process.env.STARDUST_HEADED === '1' ? ' --headed' : ''}`;
     finish(4, `first: the section split was ${guess ? `GUESSED: '${guess[1]}' (${guess[2]} sections, heights ${guess[3]})` : 'not found (no section selector matched, no guess)'} — nothing was authored. The page's top levels at 1440 (${join(measure, 'structure-1440.txt')}):\n${tops}\n${guess ? `the guess is right:  ${base} --skip probe,measure   (no re-measurement)\n` : ''}name the split:      ${base} --skip probe --sections '<css>' [--header <css>] [--footer <css>] [--main <css>]`);
