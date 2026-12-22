@@ -40,7 +40,9 @@ exit $rc
    so a rule you write in styles.css wins a tie), then `./tl rN -- npx stardust-lite gate --live URL --build http://localhost:8990/SLUG.harness.html --out migration/cases/home/gate
    --origin migration/cases/home/measure --round --widths 360,1440,2560 --triage migration/cases/home/triage.json` To check ONE section between rounds (≈ 5 s, the build fresh, the live side from the last round): `npx stardust-lite section-view migration/cases/home/gate http://localhost:8990/SLUG.harness.html --section <#i|header|footer>` → `gate/view/view-<i>-<W>.png` (live | build) with Δh and % (after a document / nav / footer edit re-run the
    prototype with the EXACT harness command `first` printed at its end — it carries --local-media and --sync-chrome). Fix as much as the digest names per round, at all three widths at once.
-5. **Stop at the `stop:` line** (all three widths under 10 %) — that is the clock's end. Hard stop: 60 min after t0.
+   Menus, tabs, carousels and forms of the source work, or are a register row: build them before the clock stops. Lint the page document
+   (`npx stardust-lite lint migration/cases/home/doc`): 0 🔴 before the clock stops.
+5. **Stop at the `stop:` line** (all three widths under 10 %, page heights within 3 %) — that is the clock's end. Hard stop: 60 min after t0.
 6. After the clock (not counted, keep it short): push the code, `da-put` the page document if you edited it, `sync-poll`, served gate (`gate --live URL --build <host>/drafts/SLUG --out
    migration/cases/home/gate-served --origin migration/cases/home/measure --widths 360,1440,2560`), `leak` on both. No polish rounds.
 
