@@ -27,12 +27,14 @@ export function compare(live, build) {
   }
   const overlap = (p, o) => Math.min(p.a.x + p.a.w, o.a.x + o.a.w) - Math.max(p.a.x, o.a.x) > 0; const gaps = [];
   pairs.forEach((p, i) => { if (p.a.fx) return; let ref = null; for (let j = i - 1; j >= 0 && !ref; j -= 1) if (!pairs[j].a.fx && pairs[j].a.y < p.a.y - 2 && overlap(pairs[j], p)) ref = pairs[j]; p.gap = p.dy - (ref ? ref.dy : 0); p.ref = ref; if (Math.abs(p.gap) >= 0.9 || Math.abs(p.dx) >= 1) gaps.push(p); });
+  // steps too small for a gap row that add up (a line-height 0.4 px off on every card): one row per whole pixel gained since the last row
+  const drift = []; let from = null; for (const p of pairs) { if (p.a.fx) continue; if (!from || Math.abs(p.gap) >= 0.9) { from = p; continue; } if (!(p.ref && p.ref.b)) continue; const d = p.dy - from.dy; if (Math.abs(d) >= 1) { drift.push({ from, to: p, d }); from = p; } }
   const styles = new Map(); for (const p of pairs) { const d = ['fs', 'fw', 'lh', 'ls', 'ff', 'c', 'tt', 'sm'].filter((f) => p.a[f] !== p.b[f] && !(Math.abs(parseFloat(p.a[f]) - parseFloat(p.b[f])) < 0.06 && ['fs', 'lh', 'ls'].includes(f)) && !(f === 'lh' && p.a.n === 1 && p.b.n === 1)); if (!d.length) continue; const s = d.map((f) => `${{ fs: 'size', fw: 'weight', lh: 'line-height', ls: 'letter-spacing', ff: 'family', c: 'colour', tt: 'transform', sm: 'smoothing' }[f]} ${p.b[f]} → ${p.a[f]}`).join(', '); if (!styles.has(s)) styles.set(s, []); styles.get(s).push(p); }
   const wraps = pairs.filter((p) => p.a.n !== p.b.n && key(p.a.t) === key(p.b.t));
   // pictures by order of nearness once the local offset is known
   const at = (y) => { let d = 0; for (const p of pairs) { if (p.a.fx) continue; if (p.a.y > y) break; d = p.dy; } return d; }; const usedM = new Set(); const media = []; let lost = 0;
   for (const a of live.rows.filter((r) => r.k === 'm')) { const b = build.rows.filter((r) => r.k === 'm' && !usedM.has(r)).map((r) => ({ r, d: Math.abs(r.x - a.x) + Math.abs(r.y - a.y - at(a.y)) + Math.abs(r.w - a.w) / 2 })).sort((x, y) => x.d - y.d)[0]; if (!b || b.d > Math.max(60, a.w * 0.5)) { lost += 1; continue; } usedM.add(b.r); const m = { a, b: b.r, dw: b.r.w - a.w, dh: b.r.h - a.h, dx: b.r.x - a.x, dy: b.r.y - a.y - at(a.y) }; if ([m.dw, m.dh, m.dx, m.dy].some((v) => Math.abs(v) >= 1.5)) media.push(m); }
-  return { total: L.length, pairs, missing, gaps, styles, wraps, media, lost };
+  return { total: L.length, pairs, missing, gaps, drift, styles, wraps, media, lost };
 }
 
 const browser = await launch(); const res = await Promise.all(widths.map(async (W) => {
@@ -45,6 +47,7 @@ for (const { W, r, error } of res) {
   // the change to make, in page order: a gap error counts for everything below it
   top(r.gaps, (p) => Math.abs(p.gap) * 3 + Math.abs(p.dx)).sort((a, b) => a.a.y - b.a.y).forEach((p) => console.log(`  y${Math.round(p.a.y)} ${q(p.a.t)}${Math.abs(p.gap) >= 0.9 ? ` sits ${Math.abs(Math.round(p.gap * 10) / 10)} px too ${p.gap > 0 ? 'LOW' : 'HIGH'} ${p.ref ? `after ${q(p.ref.a.t)}` : 'from the page top'}` : ''}${Math.abs(p.dx) >= 1 ? ` x ${sign(p.dx)}` : ''} (total Δy ${sign(p.dy)})`));
   if (r.gaps.length > MAX) console.log(`  … ${r.gaps.length - MAX} smaller gaps`);
+  r.drift.slice(0, 10).forEach((p) => console.log(`  drifts ${sign(p.d)} px in steps under 1 px from ${q(p.from.a.t)} (y${Math.round(p.from.a.y)}) to ${q(p.to.a.t)} (y${Math.round(p.to.a.y)}): a line-height, a picture ratio or a fractional padding in between`));
   [...r.styles].sort((a, b) => b[1].length - a[1].length).slice(0, 8).forEach(([s, ps]) => console.log(`  style ×${ps.length} ${q(ps[0].a.t)}${ps[1] ? `, ${q(ps[1].a.t)}` : ''}: ${s}`));
   r.wraps.slice(0, 6).forEach((p) => console.log(`  wraps in ${p.b.n} line(s), live ${p.a.n}: ${q(p.a.t)} (y${Math.round(p.a.y)})`));
   top(r.media, (m) => Math.max(Math.abs(m.dw), Math.abs(m.dh), Math.abs(m.dx), Math.abs(m.dy))).slice(0, 8).forEach((m) => console.log(`  ${m.a.t} at ${Math.round(m.a.x)},${Math.round(m.a.y)}: ${m.b.w}×${m.b.h}, live ${m.a.w}×${m.a.h}; x ${sign(m.dx)}, y ${sign(m.dy)} against the text around it`));
