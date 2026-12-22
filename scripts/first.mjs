@@ -112,7 +112,7 @@ if (!skip.has('media')) {
 }
 // --pack stops here: the page's values in one file, the media and fonts in place, the two commands that follow the writing
 if (packOnly) {
-  const p = step('pack', S('pack'), [measure], { show: 0, note: (r) => (/— (.*)$/m.exec(r.stdout) || [])[1] || null });
+  const p = step('pack', S('pack'), [measure, '--icons', 'icons'], { show: 0, note: (r) => (/— (.*)$/m.exec(r.stdout) || [])[1] || null });
   if (p.status) finish(1, 'first: the pack failed — read its output above');
   if (daMedia) { const d = await daMedia; steps.push({ step: 'da-put media', seconds: d.seconds, exit: d.code, ok: !d.code, note: tail(d.out, 1).slice(0, 80) }); }
   const lm = existsSync(media) ? ` --local-media ${media}` : ''; const frag = noDa ? '' : ` --fragments ${host}`; const local = noDa ? `npx stardust-lite local-fragments ${docDir} proto --media ${media} && ` : '';

@@ -38,6 +38,7 @@ import { collectContent } from './lib/content-collector.mjs';
 import { collectSpec } from './lib/spec-collector.mjs';
 import { firstLook, collectStructure, collectMedia, fontResponse, fontFaceRulesFrom, deepProbe } from './lib/probe-collectors.mjs';
 import { contentRootPath } from './lib/section-pair.mjs';
+import { collectExtras } from './lib/extras-collector.mjs';
 import { stitchCapture, captureUrl } from './lib/stitch.mjs';
 import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
@@ -141,6 +142,8 @@ async function measure(W) {
   const inlineCss = await page.evaluate(() => [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n')).catch(() => '');
   const faceRules = [...(await Promise.all(cssFaces)).flat(), ...fontFaceRulesFrom(inlineCss, url)]; const seenFace = new Set(); media.fontFaceRules = faceRules.filter((f) => { const k = `${f.family}|${f.weight}|${f.style}|${f.srcs.map((x) => x.url).join(',')}`; if (seenFace.has(k)) return false; seenFace.add(k); return true; });
   write(`media-${W}.json`, JSON.stringify(media, null, 1));
+  // the pack's extras (hidden menus, fixed layers, behaviours, SVG sources): never the reason a measurement fails
+  try { write(`extras-${W}.json`, JSON.stringify(await page.evaluate(collectExtras, { header, footer }), null, 1)); } catch (e) { log(`extras: ${String(e.message || e).split('\n')[0]}`); }
   let spec = null;
   if (!noSpec) {
     const full = await page.evaluate(collectSpec, { sections, header, footer, pierce }); const { html, ...rest } = full; spec = rest;

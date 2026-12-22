@@ -29,15 +29,16 @@ exit $rc
    no document, no CSS and no round: those are yours.
 2. If it stops on a guessed split (exit 4): confirm the guess or name the sections with the command it prints.
 3. Read the pack once, whole, with the page's pictures (`measure/live-<W>.png`): every visible text, picture and painted box per section with
-   its position at 1440 and beside it at 360 and 2560, then what exists at one width only. Then write everything in one pass: the page document
+   its position at 1440 and beside it at 360 and 2560, then what exists at one width only; at its top, what the page does, the fixed layers and the
+   content of the hidden panels; the page's SVGs are in `icons/`. A `MISSING` line at the top comes first: measure again. Then write everything in one pass: the page document
    (David's Model: default content first, blocks only for what it cannot hold), `nav.html`, `footer.html`, the blocks' JS and CSS,
-   `styles/styles.css`, for the three widths at once. Menus, tabs, carousels and forms of the source work, or are a register row.
-   Lint the document, `da-put` the three documents, run the prototype command.
+   `styles/styles.css`, for the three widths at once. Menus, tabs, carousels and forms of the source work, or are a register row: build them before the clock stops.
+   Lint the page document (0 🔴 before the clock stops), `da-put` the three documents, run the prototype command.
 4. Rounds: `./tl rN -- <the round command first printed>`. Read the digest and the cards of the sections it names
    (`migration/cases/home/gate/cards/INDEX.md`), look at the side-by-side pictures (`gate/sbs-<W>-<n>.png`), fix all it shows at the three
    widths, then the next round. One section between rounds: `npx stardust-lite section-view migration/cases/home/gate <build url> --section
    <#i|header|footer>`. After a document edit re-run the prototype command.
-5. **Stop at the `stop:` line** (all three widths under 10 %) — that is the clock's end. Hard stop: 60 min after t0.
+5. **Stop at the `stop:` line** (all three widths under 10 %, page heights within 3 %) — that is the clock's end. Hard stop: 60 min after t0.
 6. After the clock (not counted, keep it short): push the code, `da-put` the page document if you edited it, `sync-poll`, served gate (`gate --live URL --build <host>/drafts/SLUG --out
    migration/cases/home/gate-served --origin migration/cases/home/measure --widths 360,1440,2560`), `leak` on both. No polish rounds.
 

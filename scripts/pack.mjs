@@ -5,9 +5,11 @@
 // Nodes that exist at another width only (a mobile menu, an art-directed picture) are listed after the section: a draft built from the base
 // width drops them silently. bankofamerica (lab/opus-5-6): both models discarded the generated draft and wrote the page by hand; the reading
 // before that took spec-view on every section at three widths, because the cards give value ranges and not positions.
-// Usage: node pack.mjs <measure-dir> [--widths 360,1440,2560] [--base 1440] [--out <file>]   (default: <measure-dir>/PACK.md)
+// Before the sections: what the page DOES (menus, tabs, carousels, forms …), the fixed layers and the text of every hidden panel, from
+// measure-page's extras-<W>.json. --icons <dir> writes the page's inline SVGs there, one file per drawing, and the svg rows name the file.
+// Usage: node pack.mjs <measure-dir> [--widths 360,1440,2560] [--base 1440] [--out <file>] [--icons <dir>]   (default: <measure-dir>/PACK.md)
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { arg } from './common.mjs';
@@ -20,6 +22,14 @@ const base = Number(arg('--base', widths.includes(1440) ? 1440 : widths[0]));
 if (!widths.includes(base)) { console.error(`pack: no spec-${base}.json for the base width`); process.exit(1); }
 const others = widths.filter((w) => w !== base); const out = typeof arg('--out', null) === 'string' ? arg('--out') : join(dir, 'PACK.md');
 const specs = Object.fromEntries(widths.map((w) => [w, JSON.parse(readFileSync(join(dir, `spec-${w}.json`), 'utf8'))]));
+
+const extras = Object.fromEntries(widths.map((w) => { try { return [w, JSON.parse(readFileSync(join(dir, `extras-${w}.json`), 'utf8'))]; } catch { return [w, null]; } }));
+let missing = []; try { missing = (JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8')).notes || []).filter((n) => /^MISSING/.test(n)); } catch { /* no summary */ }
+// the inline SVGs as icon files: one per drawing, named after its control; scripts and handlers never leave the page
+const iconDir = typeof arg('--icons', null) === 'string' ? arg('--icons') : null; const icons = new Map(); const iconAt = {};
+for (const w of widths) { iconAt[w] = []; for (const s of extras[w]?.svgs || []) { if (!s.svg) continue; const src = s.svg.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '').replace(/\s(class|style|id|data-[\w-]+)="[^"]*"/g, (m, a) => (a === 'id' || a === 'style' || (a === 'class' && /<style/i.test(s.svg)) ? m : '')); if (!icons.has(src)) { const b0 = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 28) || 'icon'; let n = b0; for (let k = 2; [...icons.values()].includes(n); k += 1) n = `${b0}-${k}`; icons.set(src, n); } iconAt[w].push({ box: s.box, name: icons.get(src), colour: s.colour, sprite: /<use\b/.test(src) }); } }
+if (iconDir && icons.size) { mkdirSync(iconDir, { recursive: true }); for (const [src, n] of icons) writeFileSync(join(iconDir, `${n}.svg`), `${/xmlns=/.test(src.slice(0, 400)) ? src : src.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"')}\n`); }
+const iconOf = (it) => iconAt[base].find((i) => i.box.every((v, j) => Math.abs(v - it.box[j]) < 2));
 
 const MEDIA = ['img', 'video', 'svg', 'iframe', 'canvas'];
 const clear = (c) => !c || c === 'transparent' || /^rgba\(.*, 0\)$/.test(c);
@@ -38,7 +48,8 @@ const rel = (it, sec) => [it.box[0], it.box[1] - sec.box[1], it.box[2], it.box[3
 const at = (b) => `${b[0]},${b[1]} ${b[2]}×${b[3]}`;
 const type = (it) => [`${it.fs}/${it.lh}`, it.fw, fam(it.ff), hex(it.c), it.tt && it.tt !== 'none' ? it.tt : '', it.ta && !['start', 'left'].includes(it.ta) ? it.ta : '', it.fst && it.fst !== 'normal' ? it.fst : '', it.ls && it.ls !== 'normal' ? `ls ${it.ls}` : ''].filter(Boolean).join(' ');
 const desc = (it) => {
-  if (it.k === 'paint') return `box ${it.tag}.${String(it.cls).split(' ')[0]}${clear(it.bg) ? '' : ` bg ${hex(it.bg)}`}${it.bgi ? ` image ${file(/url\("?([^")]+)/.exec(it.bgi)?.[1]) || it.bgi.slice(0, 80)}` : ''}${it.pad && it.pad !== '0px' ? ` pad ${it.pad}` : ''}${it.br ? ` radius ${it.br}` : ''}${border(it.border) ? ` border ${border(it.border)}` : ''}${it.shadow ? ` shadow ${hex(it.shadow)}` : ''}`;
+  if (it.k === 'paint') return `box ${it.tag}.${String(it.cls).split(' ')[0]}${clear(it.bg) ? '' : ` bg ${hex(it.bg)}`}${it.bgi ? ` image ${file(/url\("?([^")]+)/.exec(it.bgi)?.[1]) || it.bgi.slice(0, 80)}${it.bgs && !/^auto 0% 0%( repeat)?$/.test(it.bgs) ? ` (${it.bgs})` : ''}` : ''}${it.pad && it.pad !== '0px' ? ` pad ${it.pad}` : ''}${it.br ? ` radius ${it.br}` : ''}${border(it.border) ? ` border ${border(it.border)}` : ''}${it.shadow ? ` shadow ${hex(it.shadow)}` : ''}`;
+  if (it.k === 'svg') { const i = iconOf(it); return `svg${i ? ` ${iconDir ? `${iconDir}/` : ''}${i.name}.svg colour ${hex(i.colour)}${i.sprite ? ' (a sprite reference: redraw it)' : ''}` : ''}`; }
   if (MEDIA.includes(it.k)) return `${it.k} ${file(it.src)}${it.fit && it.fit !== 'fill' ? ` ${it.fit}` : ''}${it.alt ? ` alt "${it.alt}"` : ''}${it.broken ? ' BROKEN on the live page' : ''}`;
   return `${it.k} ${type(it)}${clear(it.bg) ? '' : ` bg ${hex(it.bg)}`}${it.pad && it.pad !== '0px' ? ` pad ${it.pad}` : ''}${it.href ? ` → ${it.href}` : ''} | ${it.t}`;
 };
@@ -47,6 +58,22 @@ const L = []; const S = specs[base];
 const brief = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'brief.mjs'), dir, '--widths', widths.join(','), '--base', String(base)], { encoding: 'utf8' });
 if (brief.status) { console.error(`pack: brief failed\n${brief.stderr}`); process.exit(1); }
 L.push(`# Authoring pack — ${S.url}`, '', brief.stdout.split('\n\n')[0], '', `Rows: \`x,y w×h\` with y from the section's top, at ${base}; then ${others.join(' and ')} (\`=\` same box, \`—\` not there; the type is repeated only where it changes). Pictures of the page: ${widths.map((w) => `live-${w}.png`).join(', ')}.`, '');
+{ const E = extras[base]; if (missing.length) L.splice(2, 0, ...missing.map((m) => `**${m}**`), '');
+  if (E) {
+    const t = (l) => `${l.h ? `${l.h} ` : ''}${l.field ? `[${l.field}] ` : ''}${l.img ? `img ${file(l.img)} ` : ''}${l.t}${l.href ? ` → ${l.href}` : ''}`; const B = E.behaviours; const n = L.length;
+    L.push(`Font smoothing: ${E.smoothing}.`, '', '## What the page does — each works on the built page or is a register row', '');
+    if (B.menus.length) L.push(`- opens something: ${B.menus.map((m) => `"${m.label}" (${m.at}${m.open ? ', open at rest' : ''})`).join(', ')}`);
+    for (const x of B.tabs) L.push(`- tabs at ${x.at}: ${x.tabs.map((y) => `"${y}"`).join(', ')}`);
+    if (B.accordions.length) L.push(`- accordions: ${B.accordions.map((x) => `"${x.label}" (${x.at})`).join(', ')}`);
+    for (const x of B.carousels) L.push(`- carousel at ${x.at}, ${x.box[2]}×${x.box[3]}${x.slides ? `, ${x.slides} slides` : ''}`);
+    for (const x of B.forms) L.push(`- form at ${x.at}${x.shown ? '' : ' (hidden at rest)'}: ${x.method} ${x.action || '(no action: a script handles it)'} — ${x.fields.join(', ') || 'no field'} — "${x.submit}"`);
+    for (const x of B.media) L.push(`- ${x.kind} at ${x.at}, ${x.box[2]}×${x.box[3]}${x.autoplay ? ', autoplay' : ''}: ${x.src}`);
+    if (L.length === n + 4) L.push('- nothing found');
+    for (const f of E.fixed) L.push('', `### Fixed layer ${f.sel} (${f.position}${f.inChrome ? ', the header or footer' : ', OUTSIDE the header, sections and footer'}) ${at(f.box)}${clear(f.bg) ? '' : ` bg ${hex(f.bg)}`}${f.bgi ? ` image ${f.bgi}` : ''}`, ...(f.inChrome ? [] : f.texts.map((x) => `- ${at(x.box)} | ${hex(x.type)}${x.href ? ` → ${x.href}` : ''} | ${x.t}`)));
+    // the hidden panels at the base width, then those another width adds (a drawer whose links are the desktop menu's is not repeated)
+    const known = new Set(); for (const W of [base, ...others]) for (const p of extras[W]?.hidden || []) { const fresh = p.lines.filter((l) => !known.has(`${l.t}|${l.href || ''}`)); if (!fresh.length || (W !== base && fresh.length < p.lines.length * 0.2)) continue; p.lines.forEach((l) => known.add(`${l.t}|${l.href || ''}`)); L.push('', `### Hidden ${p.role}${p.opener ? ` behind "${p.opener}"` : ''}${W === base ? '' : ` (at ${W})`}${p.more ? ` — ${p.more} more lines in extras-${W}.json` : ''}`, ...(W === base ? p.lines : fresh).map((l) => `- ${t(l)}`)); }
+    L.push('');
+  } }
 let rows = 0; let only = 0;
 S.secs.forEach((s, i) => {
   const tw = Object.fromEntries(others.map((W) => [W, twin(W, i)])); const ix = Object.fromEntries(others.map((W) => [W, index(tw[W], W)])); const used = Object.fromEntries(others.map((W) => [W, new Map()]));
@@ -64,4 +91,4 @@ S.secs.forEach((s, i) => {
   L.push('');
 });
 writeFileSync(out, `${L.join('\n')}\n`);
-console.log(`pack: ${out} — ${S.secs.length} sections, ${rows} rows at ${base}, ${only} at another width only, ${(Buffer.byteLength(L.join('\n')) / 1024).toFixed(0)} KB`);
+console.log(`pack: ${out} — ${S.secs.length} sections, ${rows} rows at ${base}, ${only} at another width only, ${icons.size} svg${iconDir ? ` → ${iconDir}/` : ''}, ${(Buffer.byteLength(L.join('\n')) / 1024).toFixed(0)} KB`);
