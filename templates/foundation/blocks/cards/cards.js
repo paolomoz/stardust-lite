@@ -9,7 +9,7 @@ export default async function decorate(block) {
   [...block.children].forEach((card) => {
     card.classList.add('cards-card');
     [...card.children].forEach((cell) => {
-      cell.classList.add(cell.children.length === 1 && cell.querySelector(':scope > picture, :scope > p > picture') ? 'cards-card-image' : 'cards-card-body');
+      cell.classList.add(cell.children.length === 1 && cell.querySelector(':scope > picture, :scope > p > picture, :scope > img, :scope > p > img') ? 'cards-card-image' : 'cards-card-body');
     });
   });
   await decorateBlockIcons(block);

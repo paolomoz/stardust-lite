@@ -1,7 +1,7 @@
 // texts-collector.mjs — every visible text and picture with its exact place (runs inside the page, self-contained for Playwright). The SAME
 // function reads the live page (measure-page → texts-<W>.json) and the build (offsets.mjs), so a difference is the build's, not the reader's.
 export function collectTexts() {
-  const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim(); const r1 = (v) => Math.round(v * 10) / 10;
+  const clean = (t) => String(t || '').replace(/\s+/g, ' ').trim(); const r1 = (v) => Math.round(v * 100) / 100; /* 0.01 px: steps of 0.2–0.8 px add up to a line on a long page */
   const out = []; const consent = '#onetrust-consent-sdk,#CybotCookiebotDialog,#usercentrics-root,#truste-consent-track,.ch2-dialog,.ch2-container';
   const seen = (e) => (e.checkVisibility ? e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : true) && !e.closest(consent);
   const on = (b) => b.width > 1 && b.height > 1 && b.right > 1 && b.left < innerWidth - 1 && b.bottom + scrollY > 0;

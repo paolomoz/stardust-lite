@@ -115,7 +115,8 @@ export async function openPage(browser, url, { width = 1440, height = 900, scale
   await page.waitForTimeout(wait);
   if (afterLoad) await afterLoad(page);
   await acceptOverlays(page, { consent, dismiss, wait });
-  await page.waitForFunction(() => [...document.querySelectorAll('.block')].every((el) => el.dataset.blockStatus === 'loaded'), null, { timeout: 15000 }).catch(() => {});
+  // AEM's blocks only: a source page with its own `.block` class waited the full 15 s at every width (bankofamerica)
+  await page.waitForFunction(() => [...document.querySelectorAll('.block[data-block-name]')].every((el) => el.dataset.blockStatus === 'loaded'), null, { timeout: 15000 }).catch(() => {});
   // fonts are a measurement precondition: the boilerplate loads fonts.css lazily and a table read before the swap measures fallback metrics
   // (sections / pair / deep-probe disagreed by 40–100 px between runs on one page — stryker-home)
   await page.evaluate(() => document.fonts.ready.then(() => document.fonts.status)).catch(() => {});

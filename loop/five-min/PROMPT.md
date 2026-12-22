@@ -43,7 +43,8 @@ exit $rc
    Menus, tabs, carousels and forms of the source work, or are a register row: build them before the clock stops. Lint the page document
    (`npx stardust-lite lint migration/cases/home/doc`): 0 🔴 before the clock stops.
    The digest's `offsets` lines name every wrong gap (px, and the text it follows), type style, wrap and picture at each width still over the
-   target: fix them all in one pass, largest first. A gap moves everything below it, so one fix can clear many rows.
+   target: fix them all in one pass, largest first. A gap moves everything below it, so one fix can clear many rows. `step` lines are the
+   gaps under 1 px (`×N` = the same one on N cards): they add up down the page, and are what stands between 2 % and 1 % at 360.
 5. **The prototype is under 1 % at the three widths (`stop:` line)**: still on the clock, check every menu, tab, carousel and form by script (a
    click opens it, 360 and 1440) and look at the side-by-sides for what is too small for the % (icons, colours). Then push the code, `da-put`
    the documents you edited, `sync-poll` (with `https://`), and the served gate: `./tl served -- npx stardust-lite gate --live URL --build
