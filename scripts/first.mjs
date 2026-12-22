@@ -14,6 +14,8 @@
 //   column removes a row) `--skip probe,measure,media` applies the edit (triage --from-md) and re-authors.
 //   --headed: every instrument opens a real Chrome window (the bot-managed tier) — exported as STARDUST_HEADED to each child; probe-load
 //   records it in the profile (`overlays.headed`) so later calls need no flag.
+//   --pack: measure, fetch the media and the fonts, write the authoring pack (measure/PACK.md) and stop. No triage, draft, CSS or first round:
+//   the agent writes the document, the chrome and the CSS once from the pack, then runs the harness and the round it prints.
 //   --accept-guess: go on when measure-page had to guess the section split (otherwise `first` stops after the measurement, exit 4).
 // Exit: 0 the round ran (its own target line says whether it is under) · 1 a step failed before the round · 3 a block / challenge page (at
 // any width) · 4 the section split was guessed: confirm it (--skip probe,measure) or name it (--sections …), nothing was authored.
@@ -25,9 +27,9 @@ import net from 'node:net';
 import { arg, daToken } from './common.mjs';
 
 const url = process.argv[2]; const slug = arg('--slug', null);
-if (!url || url.startsWith('--') || typeof slug !== 'string') { console.error('usage: first.mjs <url> --slug <slug> [--template <name>] [--port 8990] [--no-da] [--headed] [--accept-guess] [--sections <css>] [--main <css>] [--header <css>] [--footer <css>] [--skip <step,…>]'); process.exit(1); }
+if (!url || url.startsWith('--') || typeof slug !== 'string') { console.error('usage: first.mjs <url> --slug <slug> [--template <name>] [--port 8990] [--no-da] [--headed] [--pack] [--accept-guess] [--sections <css>] [--main <css>] [--header <css>] [--footer <css>] [--skip <step,…>]'); process.exit(1); }
 const here = dirname(fileURLToPath(import.meta.url)); const S = (n) => join(here, `${n}.mjs`);
-const template = String(arg('--template', 'home')); const noDa = process.argv.includes('--no-da');
+const packOnly = process.argv.includes('--pack'); const template = String(arg('--template', 'home')); const noDa = process.argv.includes('--no-da');
 // a free port: a busy 8990 (another serve left running) cost marriott a whole `first` re-run — the harness refuses a port another dir owns
 const free = (p) => new Promise((res) => { const srv = net.createServer(); srv.once('error', () => res(false)); srv.once('listening', () => srv.close(() => res(true))); srv.listen(p); }); // no host: the dual-stack bind sees a serve listening on :: (publicis: 8990 read free on 127.0.0.1, busy on ::)
 let port = Number(arg('--port', 8990)); const ownServe = () => { const pid = spawnSync('lsof', ['-nP', '-t', `-iTCP:${port}`, '-sTCP:LISTEN'], { encoding: 'utf8' }).stdout.trim().split('\n')[0]; if (!pid) return false; const cwd = (spawnSync('lsof', ['-a', '-p', pid, '-d', 'cwd', '-Fn'], { encoding: 'utf8' }).stdout.split('\n').find((l) => l.startsWith('n')) || '').slice(1); if (!cwd) return false; const here = realpathSync(process.cwd()); let there = cwd; try { there = realpathSync(cwd); } catch { /* gone */ } return there === here || there.startsWith(`${here}/`); }; // the serve runs from proto/ inside the repo (equitable: each `first` took a new port) // our own serve from an earlier `first`
@@ -85,14 +87,14 @@ if (!skip.has('measure')) {
   const guess = /measured with the guess '([^']+)' \((\d+) sections, heights ([^)]*)\)/.exec(String(r.stdout)); const none = /matches nothing — the spec has header\/footer only/.test(String(r.stdout));
   if ((guess || none) && typeof arg('--sections', null) !== 'string' && !process.argv.includes('--accept-guess')) {
     let tops = ''; try { tops = readFileSync(join(measure, 'structure-1440.txt'), 'utf8').split('\n').filter((l) => /^ {0,4}\S/.test(l) && !/^ {0,4}(script|style|link|noscript|svg)\b/.test(l.trim())).slice(0, 24).map((l) => `   ${l.slice(0, 150)}`).join('\n'); } catch { /* none */ }
-    const base = `npx stardust-lite first ${url} --slug ${slug} --template ${template}${noDa ? ' --no-da' : ''}${process.env.STARDUST_HEADED === '1' ? ' --headed' : ''}`;
+    const base = `npx stardust-lite first ${url} --slug ${slug} --template ${template}${packOnly ? ' --pack' : ''}${noDa ? ' --no-da' : ''}${process.env.STARDUST_HEADED === '1' ? ' --headed' : ''}`;
     finish(4, `first: the section split was ${guess ? `GUESSED: '${guess[1]}' (${guess[2]} sections, heights ${guess[3]})` : 'not found (no section selector matched, no guess)'} — nothing was authored. The page's top levels at 1440 (${join(measure, 'structure-1440.txt')}):\n${tops}\n${guess ? `the guess is right:  ${base} --skip probe,measure   (no re-measurement)\n` : ''}name the split:      ${base} --skip probe --sections '<css>' [--header <css>] [--footer <css>] [--main <css>]`);
   }
 }
 // 3 triage: the draft, accepted (edit triage.md and re-run with --skip probe,measure after `triage --from-md` to change it)
 // an EDITED triage.md (newer than triage.json) is applied, not drafted over — `first --skip probe,measure` re-ran triage over the agent's edit (deloitte)
 const tmd = join(dir, 'triage.md'); const edited = existsSync(tmd) && existsSync(triage) && statSync(tmd).mtimeMs > statSync(triage).mtimeMs + 500;
-if (edited && !skip.has('triage')) step('triage --from-md', S('triage'), ['--from-md', tmd, '--out', triage], { show: 1 });
+if (packOnly) { /* the agent models the page: no draft */ } else if (edited && !skip.has('triage')) step('triage --from-md', S('triage'), ['--from-md', tmd, '--out', triage], { show: 1 });
 else if (!skip.has('triage') && !skip.has('author')) step('triage', S('triage'), [content, '--blocks', join('migration', 'blocks.json'), '--spec', join(measure, 'spec-1440.json'), '--out', triage, '--md', tmd], { show: 0, note: (r) => (/^novelty .*/m.exec(r.stdout) || [''])[0].split(' →')[0] });
 // 4 media + fonts (fonts.css written from the measured @font-face rules; a WAF answer goes through the page by itself)
 let daMedia = null;
@@ -107,6 +109,14 @@ if (!skip.has('media')) {
   const files = existsSync(media) ? readdirSync(media).filter((f) => !/\.json$/.test(f) && !(/\.svg$/i.test(f) && existsSync(join(media, f.replace(/\.svg$/i, '-svg.png'))))).map((f) => join(media, f)) : [];
   if (!noDa && files.length && daToken()) { const t0 = Date.now(); daMedia = new Promise((res) => { const c = spawn(process.execPath, [S('da-put'), daTarget, ...files, '--to', 'drafts/media'], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; }); c.on('close', (code) => res({ code, out, seconds: Number(((Date.now() - t0) / 1000).toFixed(1)) })); }); }
   else if (!noDa && !daToken()) console.log('   no DA_TOKEN: media not uploaded (source the token, or --no-da for a local-only run)');
+}
+// --pack stops here: the page's values in one file, the media and fonts in place, the two commands that follow the writing
+if (packOnly) {
+  const p = step('pack', S('pack'), [measure], { show: 0, note: (r) => (/— (.*)$/m.exec(r.stdout) || [])[1] || null });
+  if (p.status) finish(1, 'first: the pack failed — read its output above');
+  if (daMedia) { const d = await daMedia; steps.push({ step: 'da-put media', seconds: d.seconds, exit: d.code, ok: !d.code, note: tail(d.out, 1).slice(0, 80) }); }
+  const lm = existsSync(media) ? ` --local-media ${media}` : ''; const frag = noDa ? '' : ` --fragments ${host}`; const local = noDa ? `npx stardust-lite local-fragments ${docDir} proto --media ${media} && ` : '';
+  finish(0, `\npack: ${join(measure, 'PACK.md')} · pictures ${[360, 1440, 2560].map((w) => join(measure, `live-${w}.png`)).join(', ')} · media ${join(media, 'manifest.json')} · fonts styles/fonts.css\nwrite: ${doc}, ${join(docDir, 'nav.html')}, ${join(docDir, 'footer.html')}, blocks/*/*.{js,css}, styles/styles.css — one authored section per section of the pack; media as ${host}/drafts/media/<file>\nlint (0 🔴 before any CSS):\n  npx stardust-lite lint ${docDir}\nprototype:\n  ${local}npx stardust-lite harness ${doc} --serve proto --name ${slug} --port ${port}${frag} --content ${content} --site-repo .${lm}${noDa ? '' : ' --sync-chrome'}\nround:\n  npx stardust-lite gate --live ${url} --build http://localhost:${port}/${slug}.harness.html --out ${join(dir, 'gate')} --origin ${measure} --round --widths 360,1440,2560`);
 }
 // 5 author: the document, the nav and the footer
 if (!skip.has('author')) {
