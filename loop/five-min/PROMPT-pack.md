@@ -1,7 +1,7 @@
 # Five-minute loop — the field run protocol (one run = one page, one agent, alone on the machine)
 
 The orchestrator gives you: `URL`, `SLUG` (e.g. `marriott-home`), `REPO` (e.g. `sdt-marriott-lite`), `SHA` (stardust-lite commit on `exp/five-min`).
-The point is to MEASURE the wall clock from t0 to a prototype under 10 % at 360 / 1440 / 2560 — the target is 5 min. Work fast; every model
+The point is to MEASURE the wall clock from t0 to a SERVED page under 1 % at 360 / 1440 / 2560, with its menus and forms working. Work fast; every model
 turn costs ≈ 8 s. Do not read METHOD.md or BACKLOG.md unless a step fails and you need one row.
 
 ## Setup (not counted)
@@ -24,7 +24,7 @@ exit $rc
 ```
 
 ## The clock (t0 = the start of the first command below)
-1. `./tl first -- npx stardust-lite first URL --slug SLUG --pack` (DA_TOKEN in the environment). It runs probe-load, measure, media + fonts and
+1. `./tl first -- npx stardust-lite first URL --slug SLUG --pack --target 1` (DA_TOKEN in the environment). It runs probe-load, measure, media + fonts and
    the DA media uploads, writes the authoring pack `migration/cases/home/measure/PACK.md` and prints the commands for the next steps. It makes
    no document, no CSS and no round: those are yours.
 2. If it stops on a guessed split (exit 4): confirm the guess or name the sections with the command it prints.
@@ -38,15 +38,23 @@ exit $rc
    (`migration/cases/home/gate/cards/INDEX.md`), look at the side-by-side pictures (`gate/sbs-<W>-<n>.png`), fix all it shows at the three
    widths, then the next round. One section between rounds: `npx stardust-lite section-view migration/cases/home/gate <build url> --section
    <#i|header|footer>`. After a document edit re-run the prototype command.
-5. **Stop at the `stop:` line** (all three widths under 10 %, page heights within 3 %) — that is the clock's end. Hard stop: 60 min after t0.
-6. After the clock (not counted, keep it short): push the code, `da-put` the page document if you edited it, `sync-poll`, served gate (`gate --live URL --build <host>/drafts/SLUG --out
-   migration/cases/home/gate-served --origin migration/cases/home/measure --widths 360,1440,2560`), `leak` on both. No polish rounds.
+   The digest's `offsets` lines name every wrong gap (px, and the text it follows), type style, wrap and picture at each width still over the
+   target: fix them all in one pass, largest first. A gap moves everything below it, so one fix can clear many rows.
+5. **The prototype is under 1 % at the three widths (`stop:` line)**: still on the clock, check every menu, tab, carousel and form by script (a
+   click opens it, 360 and 1440) and look at the side-by-sides for what is too small for the % (icons, colours). Then push the code, `da-put`
+   the documents you edited, `sync-poll` (with `https://`), and the served gate: `./tl served -- npx stardust-lite gate --live URL --build
+   <host>/drafts/SLUG --out migration/cases/home/gate-served --origin migration/cases/home/measure --round --widths 360,1440,2560`. Over 1 % at a
+   width: fix, push, gate again.
+6. **The clock ends** at the served gate's `stop:` line (under 1 % at the three widths, page heights within 1 %) with 0 🔴 in the lint and the
+   menus and forms checked. It ends as NOT REACHED at the hard stop, 60 min after t0, or when two rounds in a row improve no width by 0.1:
+   then deploy, gate the served page once and name what is left and why. Write `CLOCK STOP (reached | not reached: why)` in TIMING.log.
+7. After the clock (not counted, keep it short): `leak` on both, the write-up. No polish.
 
 Rules that stay: never copy source DOM or CSS (values come from the measurements); preview only (aem.page), never publish; do not edit
-stardust-lite (work around a tool failure with a case script and note it); ≤ 10 min on one residual, then register it.
+stardust-lite (work around a tool failure with a case script and note it); ≤ 10 min on one residual, then register it (the clock can then end as not reached).
 
 ## Write (after the clock, ≤ 5 min) in `migration/cases/home/`
-- `TIMELINE.md`: UTC stamps for t0, `first` done (its first-round %), each round (three %s), `stop:`, served gate.
+- `TIMELINE.md`: UTC stamps for t0, `first` done (its first-round %), the first time each width is under 10 %, 5 % and 1 %, each round (three %s), the served gates, the clock's end.
 - `NOTES.md`: (a) tool friction, one line each: what, minutes, what would have removed it; (b) your own time: the five largest chunks of
   reading / deciding / writing with minutes; (c) what you changed per round and why the digest did or did not name it.
 - REPORT.md (numbers), REGISTER.md (deviations), copy TIMING.log. Commit and push the site repo.
