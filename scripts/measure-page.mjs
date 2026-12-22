@@ -38,6 +38,7 @@ import { collectContent } from './lib/content-collector.mjs';
 import { collectSpec } from './lib/spec-collector.mjs';
 import { firstLook, collectStructure, collectMedia, fontResponse, fontFaceRulesFrom, deepProbe } from './lib/probe-collectors.mjs';
 import { contentRootPath } from './lib/section-pair.mjs';
+import { collectTexts } from './lib/texts-collector.mjs';
 import { stitchCapture, captureUrl } from './lib/stitch.mjs';
 import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
@@ -141,6 +142,8 @@ async function measure(W) {
   const inlineCss = await page.evaluate(() => [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n')).catch(() => '');
   const faceRules = [...(await Promise.all(cssFaces)).flat(), ...fontFaceRulesFrom(inlineCss, url)]; const seenFace = new Set(); media.fontFaceRules = faceRules.filter((f) => { const k = `${f.family}|${f.weight}|${f.style}|${f.srcs.map((x) => x.url).join(',')}`; if (seenFace.has(k)) return false; seenFace.add(k); return true; });
   write(`media-${W}.json`, JSON.stringify(media, null, 1));
+  // every text line and picture with its exact place: offsets.mjs reads the build with the same function
+  let smoothing = null; try { const tx = await page.evaluate(collectTexts); const by = {}; tx.rows.forEach((r) => { if (r.k === 't') by[r.sm] = (by[r.sm] || 0) + r.t.length; }); smoothing = Object.entries(by).sort((a, b) => b[1] - a[1])[0]?.[0] || null; write(`texts-${W}.json`, JSON.stringify(tx)); } catch (e) { log(`texts: ${String(e.message || e).split('\n')[0]}`); }
   let spec = null;
   if (!noSpec) {
     const full = await page.evaluate(collectSpec, { sections, header, footer, pierce }); const { html, ...rest } = full; spec = rest;
@@ -186,7 +189,7 @@ async function measure(W) {
   await ctx.close();
   const elapsed = Number(((Date.now() - t0) / 1000).toFixed(1));
   log(`done in ${elapsed} s`);
-  return { W, late, elapsed, status, files, root, contentMain, hasMain, cap, checkRows, first: results[W]?.first || null, doc: content.__doc, unassigned: extraRoots, scrolled, sectionsGuess, usedSections, pierce, contentRoots: [header, ...extraRoots, contentMain, footer].map((r) => `${r}: ${(content[r] || []).length}`), hiddenRoots: hidden.map((r) => `${r}: ${(content[`hidden ${r}`] || []).length}`), media: { imgs: media.imgs.length, videos: media.videos.length, bgs: media.bgs.length, svgs: media.svgs.length, faces: media.faces.length, fontRequests: media.fontRequests.length }, spec: spec ? { secs: spec.secs.length, items: spec.secs.reduce((n, s) => n + s.items.length, 0), running: spec.running, entrance: spec.secs.reduce((n, s) => n + s.items.filter((it) => it.ent).length, 0), broken: spec.secs.reduce((n, s) => n + s.items.filter((it) => it.broken).length, 0) } : null, nSections, deepLines: deep.split('\n').length };
+  return { W, smoothing, late, elapsed, status, files, root, contentMain, hasMain, cap, checkRows, first: results[W]?.first || null, doc: content.__doc, unassigned: extraRoots, scrolled, sectionsGuess, usedSections, pierce, contentRoots: [header, ...extraRoots, contentMain, footer].map((r) => `${r}: ${(content[r] || []).length}`), hiddenRoots: hidden.map((r) => `${r}: ${(content[`hidden ${r}`] || []).length}`), media: { imgs: media.imgs.length, videos: media.videos.length, bgs: media.bgs.length, svgs: media.svgs.length, faces: media.faces.length, fontRequests: media.fontRequests.length }, spec: spec ? { secs: spec.secs.length, items: spec.secs.reduce((n, s) => n + s.items.length, 0), running: spec.running, entrance: spec.secs.reduce((n, s) => n + s.items.filter((it) => it.ent).length, 0), broken: spec.secs.reduce((n, s) => n + s.items.filter((it) => it.broken).length, 0) } : null, nSections, deepLines: deep.split('\n').length };
 }
 
 // up to `parallel` widths at once, in order
@@ -216,6 +219,7 @@ for (const r of rows) {
   if (r.spec?.broken) notes.push(`${r.W}: ${r.spec.broken} broken live image(s) (naturalWidth 0: the live page paints the alt text in the box — author the picture, register the band)`);
   if (r.pierce) notes.push(`${r.W}: ${r.first?.shadowHosts || 0} shadow hosts — the content dump and the spec read the COMPOSED tree (shadow roots and slots); deep-probe / hover-diff take \` >> \` selectors`);
   if (r.first?.breakpoints?.length) notes.push(`${r.W}: breakpoints (media queries by count) ${r.first.breakpoints.slice(0, 6).join(', ')}`);
+  if (r.smoothing && r.smoothing !== 'auto') notes.push(`${r.W}: font smoothing ${r.smoothing} on most of the text — set it on body`);
   if (r.nSections < 0) notes.push(`${r.W}: --sections "${sections}" is not a valid selector`);
   if (r.root.tag !== 'main' && typeof arg('--main', null) !== 'string') notes.push(`${r.W}: content root ${r.root.name} (${r.hasMain ? 'the largest ancestor of main that adds no chrome' : 'no <main>'}) — dump key "${r.contentMain}"`);
   if (r.scrolled?.gone?.length) notes.push(`${r.W}: ${r.scrolled.gone.join(', ')} fixed at rest but GONE after one viewport of scroll — a header that hides on scroll (the live capture has it in the first chunk only; a build that keeps it paints it in every chunk — 5 min of crops, bny)`);

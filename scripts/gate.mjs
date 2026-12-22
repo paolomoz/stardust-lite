@@ -361,7 +361,8 @@ tTail.sections = full && specDir ? secs(tc0) : 0;
 const target = Number(arg('--target', profile?.target ?? 10));
 // the pixel % covers the height both pages share: a build missing its whole footer passed at 3.35 % with Δh 927 (bankofamerica p56-2; also
 // lenovo-p1, bizpro's prototype). A width is under the target only when the page heights agree too: 3 % of the live page, at least 60 px
-const heightLimit = (r) => Math.max(60, Math.round((r.liveH || 0) * 0.03)); const heightOff = (r) => typeof r.dh === 'number' && Math.abs(r.dh) > heightLimit(r);
+// (a target under 5 % asks the heights to agree within the target too, at least 20 px)
+const heightLimit = (r) => Math.max(target < 5 ? 20 : 60, Math.round((r.liveH || 0) * Math.min(0.03, target / 100))); const heightOff = (r) => typeof r.dh === 'number' && Math.abs(r.dh) > heightLimit(r);
 const threeW = [360, baseW, probeW]; const underAt = (W) => rows.some((r) => r.W === W && typeof r.pct === 'number' && r.pct < target && !heightOff(r));
 const heightLine = rows.filter(heightOff).map((r) => `${r.W}: the build is ${Math.abs(r.dh)} px ${r.dh > 0 ? 'SHORTER' : 'TALLER'} than the live page (limit ${heightLimit(r)}) — those rows are not in the %: ${r.dh > 0 ? 'a section, the menu or the footer is missing or cut' : 'something is there twice, unstyled or open'}`).join('\n');
 const targetLine = `target ${target} %: ${threeW.every(underAt) ? 'REACHED at the three widths' : widths.every(underAt) ? `under at ${widths.join(' / ')} — not yet gated at ${threeW.filter((W) => !widths.includes(W)).join(' / ')}` : `not yet — over at ${widths.filter((W) => !underAt(W)).join(' / ')}`}${heightLine ? `\nHEIGHT — not a pass at any %:\n${heightLine}` : ''}`;
@@ -379,7 +380,7 @@ if (roundMode) {
   const moved = [];
   for (const s of now) {
     const p = prev ? prev.find((x) => x.index === s.index) : null; const dPct = p && p.pct !== null && s.pct !== null ? Number((s.pct - p.pct).toFixed(2)) : null; const dDh = p && p.dh !== null && s.dh !== null ? s.dh - p.dh : null;
-    const off = (s.dh !== null && Math.abs(s.dh) > 2 && s.dhKind !== 'boundary') || (s.pct !== null && s.pct > (s.budget ?? 1.5)); if (off) clean = false;
+    const off = (s.dh !== null && Math.abs(s.dh) > 2 && s.dhKind !== 'boundary') || (s.pct !== null && s.pct > (s.budget ?? Math.min(1.5, target))); if (off) clean = false;
     if (!prev || off || (dPct !== null && Math.abs(dPct) >= 0.1) || (dDh !== null && dDh !== 0)) {
       const points = s.dh !== null && Math.abs(s.dh) > 2 ? `Δh ${s.dh > 0 ? '+' : ''}${s.dh}: a height — padding, margin, line-height or a wrapped line in this section` : s.pct !== null && s.pct > 1 ? `Δh 0 but pixels — ${shiftOf(s) || 'paint or position (shift-probe the band)'}; the pair rows below name the child (a fractional height, a pinned link, a control's width)` : 'within tolerance';
       // pair numbers rows by the MEASUREMENT's sections, the digest by the triage's: the rows go to the digest row whose live y-range holds the
@@ -393,12 +394,14 @@ if (roundMode) {
   const basePct = rows.find((r) => r.W === W)?.pct;
   digest += `\nround digest at ${W}${prev ? ' (vs the previous round in this dir)' : ' (first round here)'}: page ${basePct} %${moved.length ? `\n${moved.join('\n')}` : '\n  no section moved'}`;
   }
+  // the wrong gaps, styles, wraps and pictures by name, at every width over the target (offsets.mjs)
+  { const over = widths.filter((W) => !underAt(W)); if (over.length && specDir && existsSync(join(specDir, `texts-${over[0]}.json`))) { const to = Date.now(); const os = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'offsets.mjs'), specDir, build, '--widths', over.join(','), '--json', join(out, 'offsets.json'), ...liveOpts.filter((x) => x !== '--require')], { encoding: 'utf8', timeout: 90000 }); tTail.offsets = secs(to); digest += `\n${String(os.stdout).trim() || `offsets: ${String(os.stderr).trim().split('\n').pop()}`}`; } }
   { const under = rows.filter((r) => typeof r.pct === 'number' && r.pct < target); if (under.length) digest += `\nunder ${target} % (not digested): ${under.map((r) => `${r.W} ${r.pct} %`).join(' · ')}`; }
-  digest += threeW.every(underAt) ? `\nstop: under ${target} % at the three widths — the prototype is done; deploy and name the residuals in the register (polish after this is outside the clock)`
+  digest += threeW.every(underAt) ? `\nstop: under ${target} % at the three widths — ${/^https?:\/\/localhost/.test(build) ? 'the prototype is there: deploy and gate the served page' : 'the served page is there'}; name the residuals in the register (polish after this is outside the clock)`
     : widths.every(underAt) ? `\nnext: under ${target} % at ${widths.join(' / ')} — gate the round at the three widths (--widths 360,${baseW},${probeW})`
     : clean && now.length ? `\nnext: every paired section is within 2 px but the pixels are over ${target} % — a paint, a picture or an unpaired section (read sbs-<W>.png)` : `\nnext: one round, changing only what the rows above name`;
 }
-const tLine = `${tLine0} | cap-probe ${tTail.cap} s, sections pass ${tTail.sections} s, pair ${tTail.pair ?? 0} s | total ${secs(tStart)} s`;
+const tLine = `${tLine0} | cap-probe ${tTail.cap} s, sections pass ${tTail.sections} s, pair ${tTail.pair ?? 0} s, offsets ${tTail.offsets ?? 0} s | total ${secs(tStart)} s`;
 console.log(`\n${targetLine}\n${capLine}${sectionsLine ? `\n${sectionsLine}` : ''}${motionLine ? `\n${motionLine}` : ''}${budgetLine ? `\n${budgetLine}` : ''}${digest}${roundMode ? `\nside by side (live | build, section tops red; tiles sbs-<W>-1.png …): ${widths.map((W) => join(out, `sbs-${W}-1.png`)).join(' ')}` : ''}\ntiming (${captureTool}${captureTool === 'stitch' ? ', live and build concurrent' : ''}): ${tLine}\nevidence: ${out}/`);
 writeFileSync(join(out, 'gate.json'), JSON.stringify({ _schema: 'stardust-lite/gate@1', _writtenAt: new Date().toISOString(), live, build, slug, widths, rows, timing, timingTail: { ...tTail, total: secs(tStart) }, target: { pct: target, reached: threeW.every(underAt), line: targetLine }, captureTool, origin: originFrom, chrome: { on: chromeOn, template: isTemplate, byWidth: chromeRuns }, cap: { verdict: capLine.split('\n')[0], failing: capLine.split('\n').slice(1) }, motion: motionLine || null, budget: { on: budgetOn, verdict: budgetOn ? (overAll.length ? 'FAIL' : 'PASS') : null, over: overAll, newSections: newCount, defaultSections: defaultCount, blocks: blocks.length ? blocksFile : null }, sections: sectionRuns }, null, 1));
 // every round kept (gate.json is the latest): the widths a digest leaves out once under target were lost with the overwrite (lenovo r4–r8)
