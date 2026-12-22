@@ -119,6 +119,9 @@ export async function openPage(browser, url, { width = 1440, height = 900, scale
   // fonts are a measurement precondition: the boilerplate loads fonts.css lazily and a table read before the swap measures fallback metrics
   // (sections / pair / deep-probe disagreed by 40–100 px between runs on one page — stryker-home)
   await page.evaluate(() => document.fonts.ready.then(() => document.fonts.status)).catch(() => {});
+  // a consent banner of a known vendor is not the page either: with no consent / dismiss control given it sat in every tile of the live
+  // capture (bankofamerica p56-2: OneTrust six times at 360, a second measurement) — hidden whenever it appears; a control given is clicked
+  { const o = overlayOpts(); if (!o.consent && !o.dismiss.length) await page.addStyleTag({ content: '#onetrust-consent-sdk,#CybotCookiebotDialog,#CybotCookiebotDialogBodyUnderlay,#usercentrics-root,#truste-consent-track,.ch2-dialog { display: none !important; }' }).catch(() => {}); }
   // --hide <css,…> (profile `overlays.hide`): a third-party fixed widget (an accessibility launcher, a chat bubble) is not the page — hidden on every
   // live reading and capture, and registered (Userway was the whole 360 residue, 2.6 %, bny-leadership, loop r9)
   const hide = overlayOpts().hide; if (hide.length) await page.addStyleTag({ content: hide.map((s) => `${s} { display: none !important; visibility: hidden !important; }`).join('\n') }).catch(() => {});
@@ -201,6 +204,22 @@ export async function rewindCarousels(page) {
   }).catch(() => 0);
   if (n) await page.waitForTimeout(700);
   return n;
+}
+
+// the menu or the footer rendered by a late widget: bankofamerica was measured at 3143 px, 926 px of footer arrived after the read, and nothing
+// said so. After the settle: wait until the height holds for 1.5 s AND a footer and a header with links are there, at most `max` ms; a page
+// that grew is settled again. Returns what is still missing, for the notes.
+export async function lateChrome(page, max = 10000) {
+  const read = () => page.evaluate(() => {
+    const H = document.documentElement.scrollHeight; const see = (e) => { const r = e.getBoundingClientRect(); return r.width > innerWidth * 0.6 && r.height > 20 && getComputedStyle(e).visibility !== 'hidden'; }; const y = (e) => e.getBoundingClientRect().top + scrollY;
+    const footer = [...document.querySelectorAll('footer,[role=contentinfo],[id*="footer" i],[class*="footer" i]')].some((e) => see(e) && y(e) + e.offsetHeight > H * 0.8 && e.innerText?.trim().length > 20);
+    const header = [...document.querySelectorAll('a,button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && r.top + scrollY < 260 && e.checkVisibility?.() !== false; }).length >= 2;
+    return { H, footer, header };
+  }).catch(() => null);
+  const t0 = Date.now(); const first = await read(); let last = first; let held = 0; if (!first) return { grew: 0, missing: [], waited: 0 };
+  while (Date.now() - t0 < max) { await page.waitForTimeout(500); const now = await read(); if (!now) break; held = Math.abs(now.H - last.H) < 2 ? held + 1 : 0; last = now; if (held >= 3 && now.footer && now.header) break; }
+  const grew = last.H - first.H; if (Math.abs(grew) > 20) { await settle(page); last = (await read()) || last; }
+  return { grew, missing: [last.header ? null : 'a header with links', last.footer ? null : 'a footer'].filter(Boolean), waited: Date.now() - t0 };
 }
 
 export async function settle(page, step = 600, pause = 120, rest = 1500) {
