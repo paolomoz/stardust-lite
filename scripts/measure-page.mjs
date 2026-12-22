@@ -33,7 +33,7 @@
 // and summary.json { url, widths, elapsedByWidth, files, captures, profileCheck, sectionsSelector, mainRoot, fixedLayers, shadowRoots, notes }. Prints one table.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { arg, openPage, settle, overlayOpts, contextOptions, siteProfile, DEEP_HELPERS, launch } from './common.mjs';
+import { arg, openPage, settle, lateChrome, overlayOpts, contextOptions, siteProfile, DEEP_HELPERS, launch } from './common.mjs';
 import { collectContent } from './lib/content-collector.mjs';
 import { collectSpec } from './lib/spec-collector.mjs';
 import { firstLook, collectStructure, collectMedia, fontResponse, fontFaceRulesFrom, deepProbe } from './lib/probe-collectors.mjs';
@@ -97,6 +97,7 @@ async function measure(W) {
   } catch (e) { await ctx.close().catch(() => {}); return { W, error: String(e.message || e).split('\n')[0].slice(0, 200), elapsed: (Date.now() - t0) / 1000 }; }
   log(`loaded (${((Date.now() - t0) / 1000).toFixed(1)} s), settling…`);
   await settle(page);
+  const late = await lateChrome(page); if (Math.abs(late.grew) > 20) log(`the page changed by ${late.grew} px after the settle — settled again`);
   // the chrome when the page has no <header> / <footer> outside main (marriott: the header inside main, the footer a div — no nav, no footer
   // authored, the harness exited 4): [role=banner] / [role=contentinfo], else a full-width header-ish / footer-ish node at the top / bottom
   const [header, footer] = await page.evaluate(([h, f, hGiven, fGiven]) => {
@@ -185,7 +186,7 @@ async function measure(W) {
   await ctx.close();
   const elapsed = Number(((Date.now() - t0) / 1000).toFixed(1));
   log(`done in ${elapsed} s`);
-  return { W, elapsed, status, files, root, contentMain, hasMain, cap, checkRows, first: results[W]?.first || null, doc: content.__doc, unassigned: extraRoots, scrolled, sectionsGuess, usedSections, pierce, contentRoots: [header, ...extraRoots, contentMain, footer].map((r) => `${r}: ${(content[r] || []).length}`), hiddenRoots: hidden.map((r) => `${r}: ${(content[`hidden ${r}`] || []).length}`), media: { imgs: media.imgs.length, videos: media.videos.length, bgs: media.bgs.length, svgs: media.svgs.length, faces: media.faces.length, fontRequests: media.fontRequests.length }, spec: spec ? { secs: spec.secs.length, items: spec.secs.reduce((n, s) => n + s.items.length, 0), running: spec.running, entrance: spec.secs.reduce((n, s) => n + s.items.filter((it) => it.ent).length, 0), broken: spec.secs.reduce((n, s) => n + s.items.filter((it) => it.broken).length, 0) } : null, nSections, deepLines: deep.split('\n').length };
+  return { W, late, elapsed, status, files, root, contentMain, hasMain, cap, checkRows, first: results[W]?.first || null, doc: content.__doc, unassigned: extraRoots, scrolled, sectionsGuess, usedSections, pierce, contentRoots: [header, ...extraRoots, contentMain, footer].map((r) => `${r}: ${(content[r] || []).length}`), hiddenRoots: hidden.map((r) => `${r}: ${(content[`hidden ${r}`] || []).length}`), media: { imgs: media.imgs.length, videos: media.videos.length, bgs: media.bgs.length, svgs: media.svgs.length, faces: media.faces.length, fontRequests: media.fontRequests.length }, spec: spec ? { secs: spec.secs.length, items: spec.secs.reduce((n, s) => n + s.items.length, 0), running: spec.running, entrance: spec.secs.reduce((n, s) => n + s.items.filter((it) => it.ent).length, 0), broken: spec.secs.reduce((n, s) => n + s.items.filter((it) => it.broken).length, 0) } : null, nSections, deepLines: deep.split('\n').length };
 }
 
 // up to `parallel` widths at once, in order
@@ -209,6 +210,7 @@ await browser.close();
 rows.sort((a, b) => a.W - b.W);
 for (const r of rows) {
   if (r.error) { notes.push(`${r.W}: ${r.error}`); continue; }
+  if (r.late?.missing.length) notes.unshift(`MISSING at ${r.W}: ${r.late.missing.join(' and ')} — not there ${(r.late.waited / 1000).toFixed(0)} s after the settle. Look at live-${r.W}.png: when the real page has it, measure again before writing anything (a late widget, a blocked script)`);
   if (r.usedSections && r.usedSections !== sections) notes.push(`${r.W}: --sections "${sections}" matched nothing — measured with the guess '${r.usedSections}' (${r.nSections} sections, heights ${r.sectionsGuess.heights.slice(0, 8).join('/')}); pass it as --sections to keep it`);
   else if (r.nSections === 0) notes.push(`${r.W}: --sections "${sections}" matches nothing — the spec has header/footer only; ${r.sectionsGuess ? `guess: --sections '${r.sectionsGuess.sel}' (${r.sectionsGuess.n} matches, heights ${r.sectionsGuess.heights.slice(0, 8).join('/')}) — run again with it` : `read structure-${r.W}.txt for the section selector`}`);
   if (r.spec?.broken) notes.push(`${r.W}: ${r.spec.broken} broken live image(s) (naturalWidth 0: the live page paints the alt text in the box — author the picture, register the band)`);

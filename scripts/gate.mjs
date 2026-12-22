@@ -219,7 +219,7 @@ for (const W of widths) {
     console.log(`chrome masked: header ${hH}px footer ${fH}px at ${W}`);
   }
   const px = run([join(S, 'pixel-compare.mjs'), origin, eds, '--out', join(out, `diff-${W}.png`), '--band', String(W === 360 ? 900 : band), '--json', ...(mask.length ? ['--mask', mask.join(',')] : [])], true);
-  try { const j = JSON.parse(px.stdout.slice(px.stdout.indexOf('{'))); writeFileSync(join(out, `pixel-${W}.json`), JSON.stringify(j, null, 1)); rows.push({ W, pct: j.pct, dh: j.heightDelta, bands: j.bands.map((b) => `${b.y0}:${b.pct}`).join(' '), masked: j.maskedRows || 0 }); } catch { rows.push({ W, pct: 'ERR', dh: '', bands: px.stdout.slice(-200) }); }
+  try { const j = JSON.parse(px.stdout.slice(px.stdout.indexOf('{'))); writeFileSync(join(out, `pixel-${W}.json`), JSON.stringify(j, null, 1)); rows.push({ W, pct: j.pct, dh: j.heightDelta, liveH: pngSize(origin).height, bands: j.bands.map((b) => `${b.y0}:${b.pct}`).join(' '), masked: j.maskedRows || 0 }); } catch { rows.push({ W, pct: 'ERR', dh: '', bands: px.stdout.slice(-200) }); }
   // the hottest band, read as pixels: shift-probe's best shift and luminance ratio name a displacement, a scale or paint over a picture — a
   // letterboxed hero was a 62 % band no table named (cibc-careers); one reading per width, over the band's full width
   try { const j = JSON.parse(readFileSync(join(out, `pixel-${W}.json`), 'utf8')); const hot = (j.bands || []).filter((b) => b.pct > 0.5).sort((a, b) => b.pct - a.pct)[0];
@@ -359,8 +359,12 @@ if (full && specDir && /^https?:/.test(build)) { // the build is a URL: `section
 }
 tTail.sections = full && specDir ? secs(tc0) : 0;
 const target = Number(arg('--target', profile?.target ?? 10));
-const threeW = [360, baseW, probeW]; const underAt = (W) => rows.some((r) => r.W === W && typeof r.pct === 'number' && r.pct < target);
-const targetLine = `target ${target} %: ${threeW.every(underAt) ? 'REACHED at the three widths' : widths.every(underAt) ? `under at ${widths.join(' / ')} — not yet gated at ${threeW.filter((W) => !widths.includes(W)).join(' / ')}` : `not yet — over at ${widths.filter((W) => !underAt(W)).join(' / ')}`}`;
+// the pixel % covers the height both pages share: a build missing its whole footer passed at 3.35 % with Δh 927 (bankofamerica p56-2; also
+// lenovo-p1, bizpro's prototype). A width is under the target only when the page heights agree too: 3 % of the live page, at least 60 px
+const heightLimit = (r) => Math.max(60, Math.round((r.liveH || 0) * 0.03)); const heightOff = (r) => typeof r.dh === 'number' && Math.abs(r.dh) > heightLimit(r);
+const threeW = [360, baseW, probeW]; const underAt = (W) => rows.some((r) => r.W === W && typeof r.pct === 'number' && r.pct < target && !heightOff(r));
+const heightLine = rows.filter(heightOff).map((r) => `${r.W}: the build is ${Math.abs(r.dh)} px ${r.dh > 0 ? 'SHORTER' : 'TALLER'} than the live page (limit ${heightLimit(r)}) — those rows are not in the %: ${r.dh > 0 ? 'a section, the menu or the footer is missing or cut' : 'something is there twice, unstyled or open'}`).join('\n');
+const targetLine = `target ${target} %: ${threeW.every(underAt) ? 'REACHED at the three widths' : widths.every(underAt) ? `under at ${widths.join(' / ')} — not yet gated at ${threeW.filter((W) => !widths.includes(W)).join(' / ')}` : `not yet — over at ${widths.filter((W) => !underAt(W)).join(' / ')}`}${heightLine ? `\nHEIGHT — not a pass at any %:\n${heightLine}` : ''}`;
 let digest = '';
 if (roundMode) {
   // a digest for EVERY width over the target, worst rows first (unitedrentals: the digest named 360 only; a 2560 cap 24 px off ran eight rounds)
