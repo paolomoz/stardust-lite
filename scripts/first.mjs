@@ -66,6 +66,8 @@ const finish = (code, extra = '') => {
 if (!skip.has('probe')) step('probe-load', S('probe-load'), [url, '360,1440', '--profile', join('migration', 'site.json')], { show: 4, note: (r) => (/^tier: (.*)$/m.exec(r.stdout) || [])[1] || null });
 // --target <pct>: written to the profile, where every later gate (prototype, served) reads it
 if (Number(arg('--target', 0)) > 0) { const f = join('migration', 'site.json'); let p = {}; try { p = JSON.parse(readFileSync(f, 'utf8')); } catch { /* no profile yet */ } mkdirSync('migration', { recursive: true }); writeFileSync(f, `${JSON.stringify({ ...p, target: Number(arg('--target')) }, null, 2)}\n`); console.log(`first: target ${arg('--target')} % at the three widths (migration/site.json)`); }
+// --pack: the menus, drawers and dialogs opened on the live page while the page is measured (panels.mjs), so it costs no minute of its own
+let panels = null; if (packOnly && !skip.has('panels')) { const t0 = Date.now(); rmSync(join(measure, 'panels.json'), { force: true }); panels = new Promise((res) => { const c = spawn(process.execPath, [S('panels'), url, '--out', measure], { stdio: ['ignore', 'pipe', 'pipe'] }); let o = ''; let e = ''; c.stdout.on('data', (d) => { o += d; }); c.stderr.on('data', (d) => { e += d; }); c.on('close', (code) => res({ code, out: o, err: e, seconds: Number(((Date.now() - t0) / 1000).toFixed(1)) })); }); }
 if (!skip.has('measure')) {
   rmSync(join(dir, 'gate'), { recursive: true, force: true }); // a new measurement makes the last round's cached live capture and split stale (toryburch: deleted by hand)
   const mArgs = [url, '--out', measure, ...(typeof arg('--sections', null) === 'string' ? ['--sections', arg('--sections')] : []), ...(typeof arg('--main', null) === 'string' ? ['--main', arg('--main')] : []), ...['--header', '--footer'].flatMap((f) => (typeof arg(f, null) === 'string' ? [f, arg(f)] : []))];
@@ -116,6 +118,7 @@ if (!skip.has('media')) {
 }
 // --pack stops here: the page's values in one file, the media and fonts in place, the two commands that follow the writing
 if (packOnly) {
+  if (panels) { const d = await panels; const ls = d.out.split('\n').filter((l) => /^panels \d+:/.test(l)); steps.push({ step: 'panels (beside the measurement)', seconds: d.seconds, exit: d.code, ok: !d.code, note: ls.map((l) => l.replace(/^panels (\d+): (\d+ opened).*$/, '$1 $2')).join(', ') || tail(d.err, 1).slice(0, 80) }); console.log(ls.map((l) => `   ${l.slice(0, 260)}`).join('\n') || `   panels: nothing read — ${tail(d.err, 1).slice(0, 160)} (the pack lists the hidden texts only)`); }
   const p = step('pack', S('pack'), [measure, '--icons', 'icons'], { show: 0, note: (r) => (/— (.*)$/m.exec(r.stdout) || [])[1] || null });
   if (p.status) finish(1, 'first: the pack failed — read its output above');
   if (daMedia) { const d = await daMedia; steps.push({ step: 'da-put media', seconds: d.seconds, exit: d.code, ok: !d.code, note: tail(d.out, 1).slice(0, 80) }); }

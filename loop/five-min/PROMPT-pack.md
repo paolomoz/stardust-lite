@@ -30,7 +30,7 @@ exit $rc
 2. If it stops on a guessed split (exit 4): confirm the guess or name the sections with the command it prints.
 3. Read the pack once, whole, with the page's pictures (`measure/live-<W>.png`): every visible text, picture and painted box per section with
    its position at 1440 and beside it at 360 and 2560, then what exists at one width only; at its top, what the page does, the fixed layers and the
-   content of the hidden panels; the page's SVGs are in `icons/`. A `MISSING` line at the top comes first: measure again. Then write everything in one pass: the page document
+   menus, drawers and dialogs as they open at 1440 and 360 (boxes, type, a picture `measure/panel-<W>-<name>.png` each); the page's SVGs are in `icons/`. A `MISSING` line at the top comes first: measure again. Then write everything in one pass: the page document
    (David's Model: default content first, blocks only for what it cannot hold), `nav.html`, `footer.html`, the blocks' JS and CSS,
    `styles/styles.css`, for the three widths at once. Menus, tabs, carousels and forms of the source work, or are a register row: build them before the clock stops.
    Lint the page document (0 🔴 before the clock stops), `da-put` the three documents, run the prototype command.
@@ -39,7 +39,8 @@ exit $rc
    widths, then the next round. One section between rounds: `npx stardust-lite section-view migration/cases/home/gate <build url> --section
    <#i|header|footer>`. After a document edit re-run the prototype command.
    The digest's `offsets` lines name every wrong gap (px, and the text it follows), type style, wrap and picture at each width still over the
-   target: fix them all in one pass, largest first. A gap moves everything below it, so one fix can clear many rows.
+   target: fix them all in one pass, largest first. A gap moves everything below it, so one fix can clear many rows. `step` lines are the
+   gaps under 1 px (`×N` = the same one on N cards): they add up down the page, and are what stands between 2 % and 1 % at 360.
 5. **The prototype is under 1 % at the three widths (`stop:` line)**: still on the clock, check every menu, tab, carousel and form by script (a
    click opens it, 360 and 1440) and look at the side-by-sides for what is too small for the % (icons, colours). Then push the code, `da-put`
    the documents you edited, `sync-poll` (with `https://`), and the served gate: `./tl served -- npx stardust-lite gate --live URL --build

@@ -24,6 +24,7 @@ const others = widths.filter((w) => w !== base); const out = typeof arg('--out',
 const specs = Object.fromEntries(widths.map((w) => [w, JSON.parse(readFileSync(join(dir, `spec-${w}.json`), 'utf8'))]));
 
 const extras = Object.fromEntries(widths.map((w) => { try { return [w, JSON.parse(readFileSync(join(dir, `extras-${w}.json`), 'utf8'))]; } catch { return [w, null]; } }));
+let panels = null; try { panels = JSON.parse(readFileSync(join(dir, 'panels.json'), 'utf8')); } catch { /* not opened: the hidden panels' texts only */ }
 let missing = []; try { missing = (JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8')).notes || []).filter((n) => /^MISSING/.test(n)); } catch { /* no summary */ }
 // the inline SVGs as icon files: one per drawing, named after its control; scripts and handlers never leave the page
 const iconDir = typeof arg('--icons', null) === 'string' ? arg('--icons') : null; const icons = new Map(); const iconAt = {};
@@ -71,7 +72,16 @@ L.push(`# Authoring pack — ${S.url}`, '', brief.stdout.split('\n\n')[0], '', `
     if (L.length === n + 4) L.push('- nothing found');
     for (const f of E.fixed) L.push('', `### Fixed layer ${f.sel} (${f.position}${f.inChrome ? ', the header or footer' : ', OUTSIDE the header, sections and footer'}) ${at(f.box)}${clear(f.bg) ? '' : ` bg ${hex(f.bg)}`}${f.bgi ? ` image ${f.bgi}` : ''}`, ...(f.inChrome ? [] : f.texts.map((x) => `- ${at(x.box)} | ${hex(x.type)}${x.href ? ` → ${x.href}` : ''} | ${x.t}`)));
     // the hidden panels at the base width, then those another width adds (a drawer whose links are the desktop menu's is not repeated)
-    const known = new Set(); for (const W of [base, ...others]) for (const p of extras[W]?.hidden || []) { const fresh = p.lines.filter((l) => !known.has(`${l.t}|${l.href || ''}`)); if (!fresh.length || (W !== base && fresh.length < p.lines.length * 0.2)) continue; p.lines.forEach((l) => known.add(`${l.t}|${l.href || ''}`)); L.push('', `### Hidden ${p.role}${p.opener ? ` behind "${p.opener}"` : ''}${W === base ? '' : ` (at ${W})`}${p.more ? ` — ${p.more} more lines in extras-${W}.json` : ''}`, ...(W === base ? p.lines : fresh).map((l) => `- ${t(l)}`)); }
+    // the panels as they open (panels.mjs): boxes from the panel's corner, the type only where it changes; then the hidden texts nothing opened
+    const known = new Set(); const bare = (t2) => String(t2 || '').toLowerCase().replace(/\W+/g, '');
+    const opened = new Set(); const put = (rs, o) => { let last = ''; return rs.map((x) => { const y = x.type ? hex(x.type) : ''; const tt = y && y !== last ? ` ${y} |` : ''; if (y) last = y; opened.add(bare(x.t)); return `- ${at([x.box[0] - o[0], x.box[1] - o[1], x.box[2], x.box[3]].map(Math.round))} | ${x.k === 't' ? '' : `${x.k} `}${tt ? `${tt.trim()} ` : ''}${x.k === 'box' ? hex(x.t) : x.t}${x.href ? ` → ${x.href}` : ''}`; }); };
+    for (const w of panels?.widths || []) {
+      if (w.panels.length) L.push('', `### Opened at ${w.W} — build each as it opens; rows are \`x,y w×h\` from the panel's corner`);
+      for (const p of w.panels) { const o = p.box; L.push('', `#### "${p.label}" (${p.at}, on ${p.by}) at ${w.W}: ${at(o.map(Math.round))} on the page, ${p.picture}`, ...put(p.rows.slice(0, 140), o)); if (p.rows.length > 140) L.push(`- … ${p.rows.length - 140} more rows in panels.json`); for (const q of p.inside) { if (q.first) { L.push('', `"${p.label}" › "${q.label}": what is listed above, open at first`); continue; } L.push('', `"${p.label}" › "${q.label}" adds (${q.picture}):`, ...put(q.rows.slice(0, 90), o)); } }
+      { const src = [...new Set(w.panels.flatMap((p) => [p, ...p.inside]).flatMap((p) => p.rows || []).map((x) => x.src).filter(Boolean))].filter((u) => !L.some((l) => l.includes(u))); if (src.length) L.push('', `Pictures seen only in an open panel (not in media/, fetch what you use): ${src.join(' ')}`); }
+      if (w.skipped.length) L.push('', `**Not opened at ${w.W} (time): ${w.skipped.map((x) => `"${x}"`).join(', ')}** — open them by hand.`);
+    }
+    for (const W of [base, ...others]) for (const p of extras[W]?.hidden || []) { const fresh = p.lines.filter((l) => !known.has(`${l.t}|${l.href || ''}`) && !opened.has(bare(l.t))); if (!fresh.length || (W !== base && fresh.length < p.lines.length * 0.2)) continue; p.lines.forEach((l) => known.add(`${l.t}|${l.href || ''}`)); L.push('', `### Hidden ${p.role}${panels ? ', never seen open' : ''}${p.opener ? ` behind "${p.opener}"` : ''}${W === base ? '' : ` (at ${W})`}${p.more ? ` — ${p.more} more lines in extras-${W}.json` : ''}`, ...(W === base && !panels ? p.lines : fresh).map((l) => `- ${t(l)}`)); }
     L.push('');
   } }
 let rows = 0; let only = 0;
