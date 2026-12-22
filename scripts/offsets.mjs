@@ -21,11 +21,13 @@ export function compare(live, build) {
   for (const a of L) {
     const k = key(a.t); const far = (x) => Math.abs(x.y - a.y - (a.fx ? 0 : run)) + Math.abs(x.x - a.x) / 4 + (!!x.fx === !!a.fx ? 0 : 100); const near = (list) => list.sort((x, y) => far(x) - far(y))[0]; // fixed on one side, sticky on the other: still the same text
     const free = B.filter((b) => !used.has(b)); let b = near(free.filter((x) => key(x.t) === k)); if (!b && k.length >= 8) b = near(free.filter((x) => key(x.t).startsWith(k.slice(0, 40)) || (x.t.length >= 8 && k.startsWith(key(x.t).slice(0, 40)))));
+    // the same words elsewhere on the page are another text ("Security & Help" in the login card paired with the footer's, +6618 px)
+    if (b && !a.fx && Math.abs(b.y - a.y - run) > 600) b = null;
     if (!b) { missing.push(a); continue; } used.add(b); if (!a.fx) run = b.y - a.y; pairs.push({ a, b, dy: b.y - a.y, dx: b.x - a.x });
   }
   const overlap = (p, o) => Math.min(p.a.x + p.a.w, o.a.x + o.a.w) - Math.max(p.a.x, o.a.x) > 0; const gaps = [];
   pairs.forEach((p, i) => { if (p.a.fx) return; let ref = null; for (let j = i - 1; j >= 0 && !ref; j -= 1) if (!pairs[j].a.fx && pairs[j].a.y < p.a.y - 2 && overlap(pairs[j], p)) ref = pairs[j]; p.gap = p.dy - (ref ? ref.dy : 0); p.ref = ref; if (Math.abs(p.gap) >= 0.9 || Math.abs(p.dx) >= 1) gaps.push(p); });
-  const styles = new Map(); for (const p of pairs) { const d = ['fs', 'fw', 'lh', 'ls', 'ff', 'c', 'tt', 'sm'].filter((f) => p.a[f] !== p.b[f] && !(f === 'lh' && p.a.n === 1 && p.b.n === 1)); if (!d.length) continue; const s = d.map((f) => `${{ fs: 'size', fw: 'weight', lh: 'line-height', ls: 'letter-spacing', ff: 'family', c: 'colour', tt: 'transform', sm: 'smoothing' }[f]} ${p.b[f]} → ${p.a[f]}`).join(', '); if (!styles.has(s)) styles.set(s, []); styles.get(s).push(p); }
+  const styles = new Map(); for (const p of pairs) { const d = ['fs', 'fw', 'lh', 'ls', 'ff', 'c', 'tt', 'sm'].filter((f) => p.a[f] !== p.b[f] && !(Math.abs(parseFloat(p.a[f]) - parseFloat(p.b[f])) < 0.06 && ['fs', 'lh', 'ls'].includes(f)) && !(f === 'lh' && p.a.n === 1 && p.b.n === 1)); if (!d.length) continue; const s = d.map((f) => `${{ fs: 'size', fw: 'weight', lh: 'line-height', ls: 'letter-spacing', ff: 'family', c: 'colour', tt: 'transform', sm: 'smoothing' }[f]} ${p.b[f]} → ${p.a[f]}`).join(', '); if (!styles.has(s)) styles.set(s, []); styles.get(s).push(p); }
   const wraps = pairs.filter((p) => p.a.n !== p.b.n && key(p.a.t) === key(p.b.t));
   // pictures by order of nearness once the local offset is known
   const at = (y) => { let d = 0; for (const p of pairs) { if (p.a.fx) continue; if (p.a.y > y) break; d = p.dy; } return d; }; const usedM = new Set(); const media = []; let lost = 0;
