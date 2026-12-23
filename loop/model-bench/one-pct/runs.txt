@@ -1,0 +1,5 @@
+# Opus 5.6 high, finish line: the SERVED page under 1 % at the three widths. Draft-then-fix (b…) against first --pack (p…), same gate and tools
+p56-5 claude-opus-5-6 high bankofamerica-home https://www.bankofamerica.com/ 8b391c9edb519e8b8d6bf091ed6b096ad194881f /Users/paolo/stardust/stardust-lite-lab56/loop/five-min/PROMPT-pack.md
+b56-3 claude-opus-5-6 high bankofamerica-home https://www.bankofamerica.com/ a5856d378db62975859c91c1154d51d01883a995 /Users/paolo/stardust/stardust-lite-031fixed/loop/five-min/PROMPT.md
+b56-4 claude-opus-5-6 high backlinko-home https://backlinko.com/ a5856d378db62975859c91c1154d51d01883a995 /Users/paolo/stardust/stardust-lite-031fixed/loop/five-min/PROMPT.md
+p56-4 claude-opus-5-6 high backlinko-home https://backlinko.com/ 8b391c9edb519e8b8d6bf091ed6b096ad194881f /Users/paolo/stardust/stardust-lite-lab56/loop/five-min/PROMPT-pack.md

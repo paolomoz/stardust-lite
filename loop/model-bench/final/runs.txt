@@ -1,0 +1,5 @@
+# final test: opus 5.6 high, served page under 1 % at the three widths; the order alternates
+f1p claude-opus-5-6 high jnj-home https://www.jnj.com/ 9a2d5398d49884a123f581245771e73fec1f1c50 /Users/paolo/stardust/stardust-lite-lab56/loop/five-min/PROMPT-pack.md
+f1b claude-opus-5-6 high jnj-home https://www.jnj.com/ eee38996139de5c6c44fdae23315d2f56f4ab7ee /Users/paolo/stardust/stardust-lite-031fixed/loop/five-min/PROMPT.md
+f2b claude-opus-5-6 high dbs-home https://www.dbs.com/ eee38996139de5c6c44fdae23315d2f56f4ab7ee /Users/paolo/stardust/stardust-lite-031fixed/loop/five-min/PROMPT.md
+f2p claude-opus-5-6 high dbs-home https://www.dbs.com/ 9a2d5398d49884a123f581245771e73fec1f1c50 /Users/paolo/stardust/stardust-lite-lab56/loop/five-min/PROMPT-pack.md

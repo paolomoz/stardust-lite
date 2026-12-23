@@ -1,0 +1,2 @@
+# Opus 5.6 high: first --pack (lab/opus-5-6) against 0.3.1; bankofamerica on 0.3.1 is ../opus-5-6 o56-1
+p56-1 claude-opus-5-6 high bankofamerica-home https://www.bankofamerica.com/ 97088fb27e03182628028d4b000767b22648fc46 /Users/paolo/stardust/stardust-lite-lab56/loop/five-min/PROMPT-pack.md

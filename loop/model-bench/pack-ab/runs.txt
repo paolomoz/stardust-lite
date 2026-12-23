@@ -1,0 +1,5 @@
+# Opus 5.6 high: 0.3.1 with the gate / capture fixes (b…) against first --pack (p…), order alternated
+b56-1 claude-opus-5-6 high bankofamerica-home https://www.bankofamerica.com/ bb829c1bce4c9aa4058270e8eede83d9c3ef1bde /Users/paolo/stardust/stardust-lite-031fixed/loop/five-min/PROMPT.md
+p56-3 claude-opus-5-6 high bankofamerica-home https://www.bankofamerica.com/ ec384f038839bb30694346bdc5f077723e8e2284 /Users/paolo/stardust/stardust-lite-lab56/loop/five-min/PROMPT-pack.md
+p56-2 claude-opus-5-6 high backlinko-home https://backlinko.com/ ec384f038839bb30694346bdc5f077723e8e2284 /Users/paolo/stardust/stardust-lite-lab56/loop/five-min/PROMPT-pack.md
+b56-2 claude-opus-5-6 high backlinko-home https://backlinko.com/ bb829c1bce4c9aa4058270e8eede83d9c3ef1bde /Users/paolo/stardust/stardust-lite-031fixed/loop/five-min/PROMPT.md

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """Summarize the model × effort benchmark: one row per run from the headless result (<id>.json: model actually used, turns, cost,
 API time) and the run's own repo (TIMING.log, gate/rounds/, gate-served/gate.json, REGISTER.md). Writes results.csv, prints a table.
-Usage: python3 summarize.py"""
-import csv, glob, json, re, datetime as dt
+Usage: python3 summarize.py [<dir with runs.log>]  (default: this folder, the October rbc runs)"""
+import csv, glob, json, re, sys, datetime as dt
 from pathlib import Path
 
-HERE = Path(__file__).parent
+HERE = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
 T = lambda s: dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
 mins = lambda a, b: round((b - a).total_seconds() / 60, 1)
 runs = {}
 for line in (HERE / 'runs.log').read_text().splitlines():
     p = line.split()
-    if len(p) >= 5 and p[1] == 'START': runs[p[2]] = {'id': p[2], 'model': p[3], 'effort': p[4]}
+    if len(p) >= 5 and p[1] == 'START': runs[p[2]] = {'id': p[2], 'model': p[3], 'effort': p[4], 'repo': p[5] if len(p) > 5 else f'sdt-rbc-{p[2]}'}
 rows = []
 for rid, r in runs.items():
     res = {}
@@ -19,10 +19,11 @@ for rid, r in runs.items():
     except Exception: pass
     mu = res.get('modelUsage') or {}
     used = ','.join(sorted(mu.keys()))
-    H = Path.home() / 'stardust/2026-10' / f'sdt-rbc-{rid}' / 'migration/cases/home'
+    H = Path.home() / 'stardust/2026-10' / r['repo'] / 'migration/cases/home'
     ev, starts, stop_line = [], {}, None
-    if (H / 'TIMING.log').exists():
-        for line in (H / 'TIMING.log').read_text().splitlines():
+    TL = next((x for x in (H / 'TIMING.log', H.parents[2] / 'TIMING.log') if x.exists()), None)  # the case copy, else the repo root's
+    if TL:
+        for line in TL.read_text().splitlines():
             q = line.split()
             if 'CLOCK STOP' in line: stop_line = T(q[0]); continue
             if '[' not in line or len(q) < 3: continue
